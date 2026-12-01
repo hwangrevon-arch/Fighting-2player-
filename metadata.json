@@ -1,0 +1,6 @@
+{
+  "name": "Stickman 2P",
+  "description": "2-player rotated split-screen 2D stickman fighting game with single-joystick movement, 1-second aerial slam, 2-second weapon abilities (One-Shot Sword, Half-HP Mace), 20 weapons, armors, and VS Bot mode.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

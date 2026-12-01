@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>2P Stickman Arena - Quick Lobby & 20 Weapons</title>
+<style>
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    margin: 0;
+    padding: 0;
+    background: #11111b;
+    color: #fff;
+    font-family: 'Segoe UI', sans-serif;
+    overflow: hidden;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  /* --- COMPACT MAIN LOBBY --- */
+  #lobby-screen {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at center, #1e1e32 0%, #0d0d16 100%);
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 12px;
+    touch-action: manipulation;
+  }
+  .top-hud {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(255,255,255,0.06);
+    padding: 8px 14px;
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.12);
+  }
+  .coin-pill {
+    background: #ffd32a;
+    color: #000;
+    font-weight: 900;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 14px;
+  }
+  .preview-stage {
+    position: relative;
+    flex: 1;
+    margin: 10px 0;
+    background: rgba(0,0,0,0.35);
+    border: 1.5px solid #2c2c44;
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px;
+  }
+  #previewCanvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .side-controls {
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 104px;
+  }
+  .p-label {
+    font-size: 11px;
+    font-weight: 900;
+    text-align: center;
+    padding: 3px;
+    border-radius: 6px;
+    background: rgba(255,255,255,0.1);
+  }
+  .mini-btn {
+    background: #25253a;
+    color: #fff;
+    border: 1.5px solid #3f3f60;
+    padding: 7px 6px;
+    border-radius: 9px;
+    font-size: 11px;
+    font-weight: bold;
+    text-align: center;
+    cursor: pointer;
+    box-shadow: 0 3px 6px rgba(0,0,0,0.4);
+  }
+  .mini-btn:active { transform: scale(0.94); }
+  .mini-btn span {
+    display: block;
+    font-size: 9px;
+    color: #ffd32a;
+    margin-top: 2px;
+  }
+  .center-play-wrap {
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  #play-btn {
+    width: 108px;
+    height: 108px;
+    border-radius: 50%;
+    border: 4px solid #fff;
+    background: linear-gradient(135deg, #00e676, #00b0ff);
+    color: #000;
+    font-size: 22px;
+    font-weight: 900;
+    letter-spacing: 1px;
+    box-shadow: 0 0 28px rgba(0, 230, 118, 0.65);
+    cursor: pointer;
+    animation: pulsePlay 1.3s infinite;
+  }
+  #bot-btn {
+    background: #2f2f4a;
+    color: #ffd32a;
+    border: 1.5px solid #ffd32a;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 900;
+    cursor: pointer;
+  }
+  @keyframes pulsePlay {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.06); }
+    100% { transform: scale(1); }
+  }
+
+  /* INVENTORY POPUP MODAL */
+  #inv-modal {
+    display: none;
+    position: absolute;
+    inset: 14px;
+    background: #181828;
+    border: 2px solid #48486e;
+    border-radius: 16px;
+    z-index: 200;
+    flex-direction: column;
+    padding: 12px;
+    touch-action: manipulation;
+  }
+  .inv-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #333;
+    margin-bottom: 8px;
+  }
+  .inv-grid {
+    flex: 1;
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 7px;
+    padding-right: 4px;
+    touch-action: pan-y;
+  }
+  .inv-card {
+    background: #232338;
+    border: 1px solid #3a3a58;
+    border-radius: 9px;
+    padding: 7px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .inv-card.eq { border-color: #00e676; background: rgba(0,230,118,0.12); }
+  .inv-action {
+    margin-top: 5px;
+    padding: 5px;
+    border: none;
+    border-radius: 6px;
+    font-weight: bold;
+    font-size: 11px;
+  }
+
+  /* --- GAMEPLAY SCREEN --- */
+  #game-screen {
+    display: none;
+    position: relative;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+  }
+  #gameCanvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  .controls-layer { position: absolute; inset: 0; pointer-events: none; touch-action: none; }
+  #p2-ui {
+    position: absolute; top: 12px; left: 0; width: 100%; height: 135px;
+    transform: rotate(180deg);
+    display: flex; justify-content: space-between; align-items: center; padding: 0 22px;
+  }
+  #p1-ui {
+    position: absolute; bottom: 12px; left: 0; width: 100%; height: 135px;
+    display: flex; justify-content: space-between; align-items: center; padding: 0 22px;
+  }
+  .joystick-zone {
+    width: 112px; height: 112px;
+    background: rgba(255,255,255,0.14); border: 2px solid rgba(255,255,255,0.4);
+    border-radius: 50%; position: relative; pointer-events: auto; touch-action: none;
+  }
+  .joystick-knob {
+    width: 46px; height: 46px; background: rgba(255,255,255,0.9);
+    border-radius: 50%; position: absolute; top: 31px; left: 31px; pointer-events: none;
+  }
+  .ability-btn {
+    width: 84px; height: 84px; border-radius: 50%; border: 3px solid #fff;
+    font-weight: bold; font-size: 11px; color: white;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; pointer-events: auto; touch-action: none; background: #333; opacity: 0.55;
+  }
+  .ability-btn.ready { opacity: 1; box-shadow: 0 0 18px gold; animation: pulsePlay 1s infinite; }
+  #p1-ability.ready { background: linear-gradient(135deg, #00d2ff, #0072ff); }
+  #p2-ability.ready { background: linear-gradient(135deg, #ff9f43, #ee5253); }
+
+  #home-mini-btn {
+    position: absolute; top: 50%; right: 10px; transform: translateY(-50%);
+    background: rgba(255,255,255,0.18); color: #fff; border: 1px solid #fff;
+    padding: 6px 10px; border-radius: 8px; font-size: 11px; pointer-events: auto;
+  }
+  #restart-overlay {
+    position: absolute; inset: 0; background: rgba(0,0,0,0.88);
+    display: none; flex-direction: column; justify-content: center; align-items: center;
+    color: white; z-index: 50; pointer-events: auto; text-align: center;
+  }
+  .end-btn {
+    margin-top: 10px; padding: 13px 26px; font-size: 15px; font-weight: bold;
+    border: none; border-radius: 10px; width: 220px;
+  }
+</style>
+</head>
+<body>
+
+<!-- 1. COMPACT LOBBY -->
+<div id="lobby-screen">
+  <div class="top-hud">
+    <div style="font-weight:900; font-size:15px;">⚔️ STICKMAN 2P</div>
+    <div class="coin-pill">🪙 <span id="coin-display">300</span></div>
+  </div>
+
+  <div class="preview-stage">
+    <canvas id="previewCanvas"></canvas>
+
+    <!-- LEFT SIDE: PLAYER 1 -->
+    <div class="side-controls">
+      <div class="p-label" style="color:#00d2ff;">PLAYER 1 (नीचे)</div>
+      <button class="mini-btn" onclick="cycleColor(1)">🎨 COLOR<span id="p1-col-name">Cyan</span></button>
+      <button class="mini-btn" onclick="cycleHead(1)">👑 HEAD<span id="p1-head-name">Normal</span></button>
+      <button class="mini-btn" onclick="openInventory(1, 'weapons')">🎒 WEAPONS<span id="p1-wep-name">Sword</span></button>
+      <button class="mini-btn" onclick="openInventory(1, 'armors')">🛡️ ARMOR<span id="p1-arm-name">None</span></button>
+    </div>
+
+    <!-- CENTER: PLAY & BOT BUTTONS -->
+    <div class="center-play-wrap">
+      <button id="play-btn" onclick="startMatch(false)">PLAY</button>
+      <button id="bot-btn" onclick="startMatch(true)">🤖 VS BOT</button>
+    </div>
+
+    <!-- RIGHT SIDE: PLAYER 2 -->
+    <div class="side-controls">
+      <div class="p-label" style="color:#ff9f43;">PLAYER 2 (ऊपर)</div>
+      <button class="mini-btn" onclick="cycleColor(2)">🎨 COLOR<span id="p2-col-name">Orange</span></button>
+      <button class="mini-btn" onclick="cycleHead(2)">👑 HEAD<span id="p2-head-name">Normal</span></button>
+      <button class="mini-btn" onclick="openInventory(2, 'weapons')">🎒 WEAPONS<span id="p2-wep-name">Mace</span></button>
+      <button class="mini-btn" onclick="openInventory(2, 'armors')">🛡️ ARMOR<span id="p2-arm-name">None</span></button>
+    </div>
+  </div>
+
+  <div style="text-align:center; font-size:11px; color:#888;">
+    जॉयस्टिक घुमाकर वार करें • ऊपर खींचने पर 1s हवा में रुककर स्मैश होगा
+  </div>
+</div>
+
+<!-- INVENTORY POPUP MODAL -->
+<div id="inv-modal">
+  <div class="inv-header">
+    <div style="font-weight:900; font-size:15px;" id="inv-title">🎒 P1 INVENTORY</div>
+    <button onclick="closeInventory()" style="background:#ff4757; color:#fff; border:none; padding:6px 12px; border-radius:8px; font-weight:bold;">✕ CLOSE</button>
+  </div>
+  <div class="inv-grid" id="inv-grid"></div>
+</div>
+
+<!-- 2. GAMEPLAY SCREEN -->
+<div id="game-screen">
+  <canvas id="gameCanvas"></canvas>
+  <div class="controls-layer">
+    <div id="p2-ui">
+      <div class="joystick-zone" id="p2-joy"><div class="joystick-knob" id="p2-knob"></div></div>
+      <button class="ability-btn" id="p2-ability">SKILL<br>2.0s</button>
+    </div>
+
+    <button id="home-mini-btn" onclick="openLobby()">🏠 LOBBY</button>
+
+    <div id="p1-ui">
+      <div class="joystick-zone" id="p1-joy"><div class="joystick-knob" id="p1-knob"></div></div>
+      <button class="ability-btn" id="p1-ability">SKILL<br>2.0s</button>
+    </div>
+  </div>
+
+  <div id="restart-overlay">
+    <h1 id="winner-text" style="font-size: 28px; margin-bottom: 5px;">PLAYER 1 WINS!</h1>
+    <p id="reward-text" style="color: #ffd32a; font-weight: bold; margin-bottom: 14px;">+150 Coins!</p>
+    <button class="end-btn" style="background:#00e676; color:#000;" onclick="resetGame()">फिर से खेलें (REMATCH)</button>
+    <button class="end-btn" style="background:#ffd32a; color:#000;" onclick="openLobby()">🏠 LOBBY / INVENTORY</button>
+  </div>
+</div>
+
+<script>
+const COLORS = [
+  { name: 'Cyan', hex: '#00d2ff' },
+  { name: 'Orange', hex: '#ff9f43' },
+  { name: 'Neon Red', hex: '#ff3f34' },
+  { name: 'Lime', hex: '#00e676' },
+  { name: 'Purple', hex: '#be2edd' },
+  { name: 'Gold', hex: '#ffd32a' },
+  { name: 'Pink', hex: '#ff6b81' },
+  { name: 'White', hex: '#ffffff' }
+];
+
+const HEADS = [
+  { id: 'normal', name: 'Normal' },
+  { id: 'crown', name: 'Gold Crown' },
+  { id: 'ninja', name: 'Ninja Band' },
+  { id: 'horns', name: 'Devil Horns' },
+  { id: 'visor', name: 'Cyber Visor' },
+  { id: 'knight', name: 'Knight Helm' }
+];
+
+const ARMORS = [
+  { id: 'none', name: 'No Armor', price: 0, bonusHp: 0, color: null, desc: '100 HP' },
+  { id: 'leather', name: 'Leather Vest', price: 100, bonusHp: 25, color: '#a1887f', desc: '+25 HP' },
+  { id: 'iron', name: 'Iron Knight', price: 250, bonusHp: 50, color: '#b0bec5', desc: '+50 HP' },
+  { id: 'gold', name: 'Gold Paladin', price: 450, bonusHp: 80, color: '#ffd32a', desc: '+80 HP' },
+  { id: 'dragon', name: 'Dragon Titan', price: 750, bonusHp: 120, color: '#ff3f34', desc: '+120 HP' }
+];
+
+const WEAPONS = [
+  { id: 'sword', name: '1. Sword', price: 0, dmg: 12, len: 78, type: 'melee', ability: 'Crit Slash (35 DMG)', desc: 'No 1-shot, fast blade' },
+  { id: 'mace', name: '2. Heavy Mace', price: 0, dmg: 15, len: 72, type: 'melee', ability: 'Half-HP Crush', desc: 'Cuts enemy HP in half!' },
+  { id: 'spear', name: '3. War Spear', price: 120, dmg: 13, len: 105, type: 'melee', ability: 'Dash Lunge', desc: 'Long reach + dash' },
+  { id: 'boxing', name: '4. Boxing Gloves', price: 150, dmg: 11, len: 48, type: 'melee', ability: '3x Mega Punch', desc: 'Huge knockback' },
+  { id: 'pistol', name: '5. Pistol Gun', price: 180, dmg: 10, len: 45, type: 'gun', ability: 'Triple Rapid Shot', desc: 'Fires fast bullets' },
+  { id: 'axe', name: '6. Battle Axe', price: 200, dmg: 18, len: 76, type: 'melee', ability: 'Armor Breaker (42)', desc: 'Heavy cleave attack' },
+  { id: 'dagger', name: '7. Twin Daggers', price: 220, dmg: 10, len: 52, type: 'melee', ability: 'Blink Strike', desc: 'Super fast hits' },
+  { id: 'katana', name: '8. Katana', price: 260, dmg: 14, len: 88, type: 'melee', ability: 'Shadow Slash (40)', desc: 'Dash + slash' },
+  { id: 'hammer', name: '9. Warhammer', price: 300, dmg: 19, len: 75, type: 'melee', ability: 'Sky Launch', desc: 'Launches enemy up' },
+  { id: 'trident', name: '10. Sea Trident', price: 340, dmg: 14, len: 98, type: 'melee', ability: 'Water Wave', desc: 'Melee + wave shot' },
+  { id: 'shotgun', name: '11. Shotgun', price: 380, dmg: 12, len: 55, type: 'gun', ability: '5-Pellet Blast', desc: 'Spread bullets' },
+  { id: 'scythe', name: '12. Grim Scythe', price: 420, dmg: 15, len: 92, type: 'melee', ability: 'Life Steal (+25 HP)', desc: 'Heals on skill hit' },
+  { id: 'flail', name: '13. Spiked Flail', price: 460, dmg: 17, len: 86, type: 'melee', ability: 'Giant Spike Ball', desc: 'Long smash' },
+  { id: 'sniper', name: '14. Sniper Rifle', price: 500, dmg: 14, len: 75, type: 'gun', ability: 'Rail Bullet (45)', desc: 'Ultra fast shot' },
+  { id: 'chainsaw', name: '15. Chainsaw', price: 550, dmg: 16, len: 72, type: 'melee', ability: 'Shredder Rush', desc: '42 DMG shred' },
+  { id: 'boomerang', name: '16. Razor Rang', price: 600, dmg: 13, len: 58, type: 'gun', ability: 'Twin Blade Throw', desc: 'Throws spinning blades' },
+  { id: 'katar', name: '17. Royal Katars', price: 650, dmg: 15, len: 56, type: 'melee', ability: 'Dragon Uppercut', desc: 'Jump + slash' },
+  { id: 'laser', name: '18. Laser Saber', price: 720, dmg: 18, len: 92, type: 'melee', ability: 'Laser Beam Wave', desc: 'Glowing beam slash' },
+  { id: 'plasma', name: '19. Plasma Gun', price: 800, dmg: 16, len: 62, type: 'gun', ability: 'Mega Plasma Orb', desc: '48 DMG plasma ball' },
+  { id: 'mjolnir', name: '20. Thor Hammer', price: 950, dmg: 22, len: 74, type: 'melee', ability: 'Sky Lightning (50)', desc: 'Strikes enemy with lightning' }
+];
+
+let saveData = JSON.parse(localStorage.getItem('stickman2p_v3')) || {
+  coins: 300,
+  unlockedWeapons: ['sword', 'mace'],
+  unlockedArmors: ['none'],
+  p1ColorIdx: 0, p2ColorIdx: 1,
+  p1HeadIdx: 0, p2HeadIdx: 0,
+  p1Weapon: 'sword', p1Armor: 'none',
+  p2Weapon: 'mace', p2Armor: 'none'
+};
+
+function saveProgress() {
+  localStorage.setItem('stickman2p_v3', JSON.stringify(saveData));
+  updateLobbyLabels();
+}
+
+function cycleColor(pNum) {
+  if (pNum === 1) saveData.p1ColorIdx = (saveData.p1ColorIdx + 1) % COLORS.length;
+  else saveData.p2ColorIdx = (saveData.p2ColorIdx + 1) % COLORS.length;
+  saveProgress();
+}
+
+function cycleHead(pNum) {
+  if (pNum === 1) saveData.p1HeadIdx = (saveData.p1HeadIdx + 1) % HEADS.length;
+  else saveData.p2HeadIdx = (saveData.p2HeadIdx + 1) % HEADS.length;
+  saveProgress();
+}
+
+function updateLobbyLabels() {
+  document.getElementById('coin-display').innerText = saveData.coins;
+  document.getElementById('p1-col-name').innerText = COLORS[saveData.p1ColorIdx].name;
+  document.getElementById('p2-col-name').innerText = COLORS[saveData.p2ColorIdx].name;
+  document.getElementById('p1-head-name').innerText = HEADS[saveData.p1HeadIdx].name;
+  document.getElementById('p2-head-name').innerText = HEADS[saveData.p2HeadIdx].name;
+  document.getElementById('p1-wep-name').innerText = WEAPONS.find(w => w.id === saveData.p1Weapon).name.split('. ')[1];
+  document.getElementById('p2-wep-name').innerText = WEAPONS.find(w => w.id === saveData.p2Weapon).name.split('. ')[1];
+  document.getElementById('p1-arm-name').innerText = ARMORS.find(a => a.id === saveData.p1Armor).name;
+  document.getElementById('p2-arm-name').innerText = ARMORS.find(a => a.id === saveData.p2Armor).name;
+}
+
+let invPlayer = 1, invTab = 'weapons';
+function openInventory(pNum, tab) {
+  invPlayer = pNum; invTab = tab;
+  document.getElementById('inv-modal').style.display = 'flex';
+  renderInventory();
+}
+function closeInventory() { document.getElementById('inv-modal').style.display = 'none'; }
+
+function renderInventory() {
+  const grid = document.getElementById('inv-grid');
+  grid.innerHTML = '';
+  document.getElementById('inv-title').innerText = `🎒 P${invPlayer} ${invTab.toUpperCase()} (🪙 ${saveData.coins})`;
+
+  if (invTab === 'weapons') {
+    const eqId = invPlayer === 1 ? saveData.p1Weapon : saveData.p2Weapon;
+    WEAPONS.forEach(w => {
+      const unlocked = saveData.unlockedWeapons.includes(w.id);
+      const isEq = eqId === w.id;
+      let btn = isEq
+        ? `<button class="inv-action" style="background:#00e676;color:#000;">✓ EQUIPPED</button>`
+        : unlocked
+          ? `<button class="inv-action" style="background:#3b3b5c;color:#fff;" onclick="selectInvItem('weapon','${w.id}')">EQUIP</button>`
+          : `<button class="inv-action" style="background:#ffd32a;color:#000;" onclick="buyInvItem('weapon','${w.id}',${w.price})">BUY 🪙${w.price}</button>`;
+      grid.innerHTML += `<div class="inv-card ${isEq ? 'eq' : ''}"><div><div style="font-weight:bold;font-size:13px;">${w.name}</div><div style="font-size:10px;color:#bbb;">⚡ ${w.ability}</div></div>${btn}</div>`;
+    });
+  } else {
+    const eqId = invPlayer === 1 ? saveData.p1Armor : saveData.p2Armor;
+    ARMORS.forEach(a => {
+      const unlocked = saveData.unlockedArmors.includes(a.id);
+      const isEq = eqId === a.id;
+      let btn = isEq
+        ? `<button class="inv-action" style="background:#00e676;color:#000;">✓ WORN</button>`
+        : unlocked
+          ? `<button class="inv-action" style="background:#3b3b5c;color:#fff;" onclick="selectInvItem('armor','${a.id}')">WEAR</button>`
+          : `<button class="inv-action" style="background:#ffd32a;color:#000;" onclick="buyInvItem('armor','${a.id}',${a.price})">BUY 🪙${a.price}</button>`;
+      grid.innerHTML += `<div class="inv-card ${isEq ? 'eq' : ''}"><div><div style="font-weight:bold;font-size:13px;">${a.name}</div><div style="font-size:10px;color:#bbb;">${a.desc}</div></div>${btn}</div>`;
+    });
+  }
+}
+
+function selectInvItem(type, id) {
+  if (type === 'weapon') { if (invPlayer === 1) saveData.p1Weapon = id; else saveData.p2Weapon = id; }
+  else { if (invPlayer === 1) saveData.p1Armor = id; else saveData.p2Armor = id; }
+  saveProgress(); renderInventory();
+}
+
+function buyInvItem(type, id, price) {
+  if (saveData.coins >= price) {
+    saveData.coins -= price;
+    if (type === 'weapon') saveData.unlockedWeapons.push(id);
+    else saveData.unlockedArmors.push(id);
+    selectInvItem(type, id);
+  } else {
+    alert('Coins कम हैं! फाइट जीतकर और Coins कमाओ।');
+  }
+}
+
+const pCanvas = document.getElementById('previewCanvas');
+const pCtx = pCanvas.getContext('2d');
+function drawLobbyPreview() {
+  if (document.getElementById('lobby-screen').style.display === 'none') return;
+  pCanvas.width = pCanvas.parentElement.clientWidth;
+  pCanvas.height = pCanvas.parentElement.clientHeight;
+  const pw = pCanvas.width, ph = pCanvas.height;
+  pCtx.clearRect(0, 0, pw, ph);
+
+  drawCharacterModel(pCtx, {
+    x: pw * 0.36, y: ph * 0.85, color: COLORS[saveData.p1ColorIdx].hex,
+    head: HEADS[saveData.p1HeadIdx].id, armor: ARMORS.find(a => a.id === saveData.p1Armor),
+    weapon: WEAPONS.find(w => w.id === saveData.p1Weapon), weaponAngle: -0.3,
+    facing: 1, isGrounded: true, vx: 0, walkCycle: 0, abilityActive: false, hitCooldown: 0, airHoldTimer: 0
+  });
+  drawCharacterModel(pCtx, {
+    x: pw * 0.64, y: ph * 0.34, color: COLORS[saveData.p2ColorIdx].hex,
+    head: HEADS[saveData.p2HeadIdx].id, armor: ARMORS.find(a => a.id === saveData.p2Armor),
+    weapon: WEAPONS.find(w => w.id === saveData.p2Weapon), weaponAngle: Math.PI + 0.3,
+    facing: -1, isGrounded: true, vx: 0, walkCycle: 0, abilityActive: false, hitCooldown: 0, airHoldTimer: 0
+  });
+}
+
+function drawCharacterModel(c, p) {
+  c.save(); c.translate(p.x, p.y);
+  const strokeCol = p.hitCooldown > 300 ? '#ffffff' : p.color;
+  if (!p.isGrounded && p.airHoldTimer > 0) {
+    c.strokeStyle = 'rgba(255,255,255,0.6)'; c.lineWidth = 3;
+    c.beginPath(); c.arc(0, -36, 40, 0, Math.PI * 2 * (p.airHoldTimer / 1000)); c.stroke();
+  }
+  c.strokeStyle = strokeCol; c.lineWidth = 4.5; c.lineCap = 'round';
+  const hipY = -26, shoulderY = -48, headY = -62;
+
+  let lx = -10, ly = 0, rx = 10, ry = 0;
+  if (!p.isGrounded) { lx = -10; ly = -8; rx = 12; ry = -12; }
+  else if (Math.abs(p.vx) > 0.4) {
+    const s = Math.sin(p.walkCycle) * 14;
+    lx = -s; ly = -Math.abs(Math.cos(p.walkCycle)) * 4;
+    rx = s; ry = -Math.abs(Math.sin(p.walkCycle)) * 4;
+  }
+  c.beginPath(); c.moveTo(0, hipY); c.lineTo(lx, ly); c.moveTo(0, hipY); c.lineTo(rx, ry); c.stroke();
+  c.beginPath(); c.moveTo(0, hipY); c.lineTo(0, shoulderY); c.stroke();
+
+  if (p.armor && p.armor.color) {
+    c.fillStyle = p.armor.color; c.fillRect(-7, shoulderY + 2, 14, 18);
+  }
+  c.beginPath(); c.arc(0, headY, 11, 0, Math.PI * 2);
+  c.fillStyle = '#151521'; c.fill(); c.stroke();
+
+  if (p.head === 'crown') {
+    c.fillStyle = '#ffd32a'; c.beginPath();
+    c.moveTo(-9, headY - 10); c.lineTo(-6, headY - 18); c.lineTo(0, headY - 12);
+    c.lineTo(6, headY - 18); c.lineTo(9, headY - 10); c.closePath(); c.fill();
+  } else if (p.head === 'ninja') {
+    c.fillStyle = '#ff3f34'; c.fillRect(-11, headY - 6, 22, 4);
+  } else if (p.head === 'horns') {
+    c.strokeStyle = '#ff3f34'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(-7, headY - 9); c.lineTo(-13, headY - 18);
+    c.moveTo(7, headY - 9); c.lineTo(13, headY - 18); c.stroke();
+    c.strokeStyle = strokeCol; c.lineWidth = 4.5;
+  } else if (p.head === 'visor') {
+    c.fillStyle = '#00e676'; c.fillRect(p.facing > 0 ? 1 : -10, headY - 4, 9, 4);
+  } else if (p.head === 'knight') {
+    c.fillStyle = '#b0bec5'; c.beginPath(); c.arc(0, headY - 2, 12, Math.PI, 0); c.fill();
+  }
+
+  if (p.head !== 'visor') {
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(p.facing * 4, headY - 1, 2.2, 0, Math.PI * 2); c.fill();
+  }
+
+  c.beginPath(); c.moveTo(0, shoulderY + 3); c.lineTo(-p.facing * 12, shoulderY + 15); c.stroke();
+
+  c.save(); c.translate(0, shoulderY + 4); c.rotate(p.weaponAngle);
+  if (p.abilityActive) { c.shadowBlur = 18; c.shadowColor = '#ff0044'; }
+  c.strokeStyle = strokeCol; c.beginPath(); c.moveTo(0, 0); c.lineTo(16, 0); c.stroke();
+
+  const wId = p.weapon.id, len = p.weapon.len, activeCol = p.abilityActive ? '#ff1744' : null;
+  if (wId === 'boxing') {
+    c.fillStyle = activeCol || '#ff3f34'; c.beginPath(); c.arc(24, 0, 12, 0, Math.PI * 2); c.fill();
+  } else if (p.weapon.type === 'gun') {
+    c.fillStyle = activeCol || '#7f8fa6'; c.fillRect(14, -5, len - 18, 9);
+    c.fillStyle = '#2f3640'; c.fillRect(14, 2, 7, 10);
+  } else if (wId === 'spear' || wId === 'trident') {
+    c.fillStyle = '#a1887f'; c.fillRect(12, -2.5, len - 24, 5);
+    c.fillStyle = activeCol || '#00d2ff';
+    c.beginPath(); c.moveTo(len - 14, -7); c.lineTo(len, 0); c.lineTo(len - 14, 7); c.fill();
+  } else if (wId === 'mace' || wId === 'hammer' || wId === 'flail' || wId === 'mjolnir') {
+    c.fillStyle = '#8d6e63'; c.fillRect(12, -3, len - 26, 6);
+    c.fillStyle = activeCol || '#b2bec3';
+    if (wId === 'hammer' || wId === 'mjolnir') c.fillRect(len - 22, -13, 18, 26);
+    else { c.beginPath(); c.arc(len - 14, 0, 13, 0, Math.PI * 2); c.fill(); }
+  } else if (wId === 'axe' || wId === 'scythe') {
+    c.fillStyle = '#8d6e63'; c.fillRect(12, -3, len - 18, 6);
+    c.fillStyle = activeCol || '#dcdde1';
+    c.beginPath(); c.arc(len - 14, 4, 16, -Math.PI * 0.7, Math.PI * 0.2); c.fill();
+  } else {
+    c.fillStyle = '#8d6e63'; c.fillRect(12, -3, 10, 6);
+    c.fillStyle = 'gold'; c.fillRect(21, -8, 4, 16);
+    c.fillStyle = activeCol || (wId === 'laser' ? '#00e676' : '#e0f7fa');
+    c.beginPath(); c.moveTo(25, -4); c.lineTo(len, 0); c.lineTo(25, 4); c.fill();
+  }
+  c.restore(); c.restore();
+}
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let W, H, groundY, vsBot = false;
+
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+  groundY = H * 0.58;
+}
+window.addEventListener('resize', resize);
+resize();
+
+function startMatch(botMode) {
+  vsBot = botMode;
+  document.getElementById('lobby-screen').style.display = 'none';
+  document.getElementById('game-screen').style.display = 'block';
+  resize();
+  resetGame();
+}
+
+function openLobby() {
+  document.getElementById('game-screen').style.display = 'none';
+  document.getElementById('restart-overlay').style.display = 'none';
+  document.getElementById('lobby-screen').style.display = 'flex';
+  updateLobbyLabels();
+}
+
+let gameOver = false, particles = [], projectiles = [], lightnings = [], shakeTime = 0, botTimer = 0;
+
+function createPlayer(id, x, color, headId, weaponId, armorId) {
+  const wData = WEAPONS.find(w => w.id === weaponId);
+  const aData = ARMORS.find(a => a.id === armorId);
+  const totalHp = 100 + aData.bonusHp;
+  return {
+    id, x, y: groundY, vx: 0, vy: 0, hitRadius: 30,
+    color, head: headId, weapon: wData, armor: aData,
+    hp: totalHp, maxHp: totalHp,
+    weaponAngle: id === 1 ? 0 : Math.PI,
+    angVel: 0, walkCycle: 0, facing: id === 1 ? 1 : -1,
+    isGrounded: true, airHoldTimer: 0, isSlamming: false,
+    abilityTimer: 0, abilityReady: false, abilityActive: false,
+    hitCooldown: 0, shootCooldown: 0
+  };
+}
+
+let p1, p2;
+function resetGame() {
+  p1 = createPlayer(1, W * 0.24, COLORS[saveData.p1ColorIdx].hex, HEADS[saveData.p1HeadIdx].id, saveData.p1Weapon, saveData.p1Armor);
+  p2 = createPlayer(2, W * 0.76, COLORS[saveData.p2ColorIdx].hex, HEADS[saveData.p2HeadIdx].id, saveData.p2Weapon, saveData.p2Armor);
+  particles = []; projectiles = []; lightnings = []; gameOver = false; botTimer = 0;
+  document.getElementById('restart-overlay').style.display = 'none';
+}
+
+const joyState = {
+  1: { active: false, dx: 0, dy: 0, touchId: null },
+  2: { active: false, dx: 0, dy: 0, touchId: null }
+};
+
+function setupJoystick(playerNum, zoneId, knobId, isRotated) {
+  const zone = document.getElementById(zoneId);
+  const knob = document.getElementById(knobId);
+  const maxDist = 36;
+
+  zone.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    const touch = e.changedTouches[0];
+    joyState[playerNum].active = true;
+    joyState[playerNum].touchId = touch.identifier;
+    updateJoy(touch);
+  }, { passive: false });
+
+  zone.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    for (let t of e.changedTouches) {
+      if (t.identifier === joyState[playerNum].touchId) updateJoy(t);
+    }
+  }, { passive: false });
+
+  const endTouch = (e) => {
+    for (let t of e.changedTouches) {
+      if (t.identifier === joyState[playerNum].touchId) {
+        joyState[playerNum].active = false;
+        joyState[playerNum].dx = 0; joyState[playerNum].dy = 0;
+        knob.style.transform = `translate(0px, 0px)`;
+      }
+    }
+  };
+  zone.addEventListener('touchend', endTouch);
+  zone.addEventListener('touchcancel', endTouch);
+
+  function updateJoy(touch) {
+    const rect = zone.getBoundingClientRect();
+    let rawX = touch.clientX - (rect.left + rect.width / 2);
+    let rawY = touch.clientY - (rect.top + rect.height / 2);
+    let localX = isRotated ? -rawX : rawX;
+    let localY = isRotated ? -rawY : rawY;
+    const dist = Math.hypot(localX, localY);
+    if (dist > maxDist) { localX = (localX / dist) * maxDist; localY = (localY / dist) * maxDist; }
+    knob.style.transform = `translate(${localX}px, ${localY}px)`;
+    joyState[playerNum].dx = localX / maxDist;
+    joyState[playerNum].dy = localY / maxDist;
+  }
+}
+
+setupJoystick(1, 'p1-joy', 'p1-knob', false);
+setupJoystick(2, 'p2-joy', 'p2-knob', true);
+
+document.getElementById('p1-ability').addEventListener('touchstart', (e) => { e.preventDefault(); triggerAbility(p1, p2); }, { passive: false });
+document.getElementById('p2-ability').addEventListener('touchstart', (e) => { e.preventDefault(); triggerAbility(p2, p1); }, { passive: false });
+
+function updateBot(dt) {
+  botTimer += dt;
+  const dx = p1.x - p2.x;
+  const dist = Math.abs(dx);
+  joyState[2].active = true;
+  if (dist > 70) {
+    joyState[2].dx = dx > 0 ? 0.85 : -0.85;
+  } else {
+    joyState[2].dx = Math.sin(botTimer * 0.006) * 0.6;
+  }
+  const swingAng = (dx > 0 ? 0 : Math.PI) + Math.sin(botTimer * 0.015) * 1.2;
+  joyState[2].dy = Math.sin(swingAng);
+  if (p2.isGrounded && Math.random() < 0.012) {
+    joyState[2].dy = -0.85;
+  }
+  if (p2.abilityReady && dist < 240) {
+    triggerAbility(p2, p1);
+  }
+}
+
+function triggerAbility(user, enemy) {
+  if (!user.abilityReady || gameOver) return;
+  user.abilityReady = false;
+  user.abilityTimer = 0;
+  const wId = user.weapon.id;
+  spawnParticles(user.x, user.y - 44, '#ffd32a', 20);
+
+  if (wId === 'pistol') {
+    fireBullet(user, 0, 14, 14, '#ffd32a', 5);
+    setTimeout(() => fireBullet(user, 0, 14, 14, '#ffd32a', 5), 110);
+    setTimeout(() => fireBullet(user, 0, 14, 14, '#ffd32a', 5), 220);
+  } else if (wId === 'shotgun') {
+    for (let a = -0.25; a <= 0.25; a += 0.125) fireBullet(user, a, 12, 10, '#ff9f43', 4);
+  } else if (wId === 'sniper') {
+    fireBullet(user, 0, 24, 45, '#00e676', 6);
+  } else if (wId === 'trident' || wId === 'laser') {
+    fireBullet(user, 0, 15, 34, '#00d2ff', 10);
+  } else if (wId === 'boomerang') {
+    fireBullet(user, -0.1, 13, 22, '#ff4757', 8);
+    fireBullet(user, 0.1, 13, 22, '#ff4757', 8);
+  } else if (wId === 'plasma') {
+    fireBullet(user, 0, 11, 48, '#be2edd', 14);
+  } else if (wId === 'mjolnir') {
+    lightnings.push({ x: enemy.x, life: 1.0 });
+    damageEnemy(user, enemy, 50, '#00d2ff', 12);
+  } else if (wId === 'spear' || wId === 'katana') {
+    user.vx = Math.cos(user.weaponAngle) * 18;
+    user.abilityActive = true;
+  } else if (wId === 'katar') {
+    user.vy = -14; user.isGrounded = false; user.abilityActive = true;
+  } else {
+    user.abilityActive = true;
+  }
+}
+
+function fireBullet(owner, angleOffset, speed, dmg, color, radius) {
+  const ang = owner.weaponAngle + angleOffset;
+  projectiles.push({
+    ownerId: owner.id,
+    x: owner.x + Math.cos(ang) * 40,
+    y: (owner.y - 44) + Math.sin(ang) * 40,
+    vx: Math.cos(ang) * speed, vy: Math.sin(ang) * speed,
+    dmg, color, radius, life: 90
+  });
+}
+
+function spawnParticles(x, y, color, count) {
+  for (let i = 0; i < count; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const spd = 2 + Math.random() * 6;
+    particles.push({ x, y, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: 1.0, color });
+  }
+}
+
+let lastTime = performance.now();
+function loop(now) {
+  const dt = Math.min(now - lastTime, 50);
+  lastTime = now;
+
+  if (document.getElementById('lobby-screen').style.display !== 'none') {
+    drawLobbyPreview();
+  } else {
+    if (!gameOver) {
+      if (vsBot) updateBot(dt);
+      updatePlayer(p1, joyState[1], dt, 'p1-ability');
+      updatePlayer(p2, joyState[2], dt, 'p2-ability');
+      updateProjectiles();
+      checkWeaponHits();
+    }
+    for (let i = particles.length - 1; i >= 0; i--) {
+      let pt = particles[i]; pt.x += pt.vx; pt.y += pt.vy; pt.life -= 0.04;
+      if (pt.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = lightnings.length - 1; i >= 0; i--) {
+      lightnings[i].life -= 0.06;
+      if (lightnings[i].life <= 0) lightnings.splice(i, 1);
+    }
+    if (shakeTime > 0) shakeTime -= dt;
+    drawGame();
+  }
+  requestAnimationFrame(loop);
+}
+
+function updatePlayer(p, joy, dt, btnId) {
+  if (p.hitCooldown > 0) p.hitCooldown -= dt;
+  if (p.shootCooldown > 0) p.shootCooldown -= dt;
+
+  const btn = document.getElementById(btnId);
+  if (!p.abilityReady && !p.abilityActive) {
+    p.abilityTimer += dt;
+    if (p.abilityTimer >= 2000) {
+      p.abilityTimer = 2000; p.abilityReady = true;
+      btn.classList.add('ready'); btn.innerHTML = `SKILL<br>READY!`;
+    } else {
+      btn.classList.remove('ready');
+      btn.innerHTML = `${p.weapon.name.split('. ')[1]}<br>${((2000 - p.abilityTimer) / 1000).toFixed(1)}s`;
+    }
+  } else if (p.abilityActive) {
+    btn.classList.remove('ready'); btn.innerHTML = `CHARGED!<br>HIT!`;
+  }
+
+  if (joy.active) {
+    p.vx = joy.dx * 6.5;
+    if (Math.abs(joy.dx) > 0.15) p.facing = joy.dx > 0 ? 1 : -1;
+
+    const targetAng = Math.atan2(joy.dy, joy.dx);
+    let diff = targetAng - p.weaponAngle;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    p.angVel = diff * 0.35;
+    p.weaponAngle += p.angVel;
+
+    if (p.weapon.type === 'gun' && p.shootCooldown <= 0 && Math.hypot(joy.dx, joy.dy) > 0.35) {
+      p.shootCooldown = 500;
+      fireBullet(p, 0, 12, p.weapon.dmg, '#fff', 4);
+    }
+
+    if (joy.dy < -0.55 && p.isGrounded) {
+      p.isGrounded = false; p.vy = -13.5; p.airHoldTimer = 1000; p.isSlamming = false;
+    }
+  } else {
+    p.vx *= 0.82; p.angVel *= 0.85;
+  }
+
+  if (p.isGrounded && Math.abs(p.vx) > 0.4) p.walkCycle += Math.abs(p.vx) * 0.06;
+  else p.walkCycle = 0;
+
+  if (!p.isGrounded) {
+    if (p.vy < 0) { p.y += p.vy; p.vy += 0.85; }
+    else if (p.airHoldTimer > 0) { p.airHoldTimer -= dt; p.vy = 0; }
+    else { p.isSlamming = true; p.vy += 1.85; p.y += p.vy; }
+
+    if (p.y >= groundY) {
+      p.y = groundY; p.vy = 0; p.isGrounded = true;
+      if (p.isSlamming) { shakeTime = 110; spawnParticles(p.x, groundY, '#fff', 10); p.isSlamming = false; }
+    }
+  }
+
+  p.x += p.vx;
+  if (p.x < 25) p.x = 25;
+  if (p.x > W - 25) p.x = W - 25;
+}
+
+function updateProjectiles() {
+  for (let i = projectiles.length - 1; i >= 0; i--) {
+    let b = projectiles[i]; b.x += b.vx; b.y += b.vy; b.life--;
+    const target = b.ownerId === 1 ? p2 : p1;
+    const attacker = b.ownerId === 1 ? p1 : p2;
+    if (Math.hypot(b.x - target.x, b.y - (target.y - 36)) < target.hitRadius + b.radius) {
+      damageEnemy(attacker, target, b.dmg, b.color, 8);
+      projectiles.splice(i, 1); continue;
+    }
+    if (b.life <= 0 || b.x < 0 || b.x > W || b.y > groundY) projectiles.splice(i, 1);
+  }
+}
+
+function checkWeaponHits() {
+  checkSingleHit(p1, p2);
+  checkSingleHit(p2, p1);
+}
+
+function checkSingleHit(attacker, defender) {
+  if (defender.hitCooldown > 0) return;
+  const sx = attacker.x, sy = attacker.y - 44;
+  const x2 = sx + Math.cos(attacker.weaponAngle) * attacker.weapon.len;
+  const y2 = sy + Math.sin(attacker.weaponAngle) * attacker.weapon.len;
+  const dist = pointToSegmentDist(defender.x, defender.y - 36, sx, sy, x2, y2);
+  const isSwinging = Math.abs(attacker.angVel) > 0.05 || attacker.isSlamming || attacker.abilityActive || Math.abs(attacker.vx) > 1.5;
+
+  if (dist < defender.hitRadius && isSwinging) {
+    defender.hitCooldown = attacker.weapon.id === 'dagger' ? 250 : 420;
+    let dmg = attacker.weapon.dmg, knock = 9;
+
+    if (attacker.abilityActive) {
+      attacker.abilityActive = false;
+      const wId = attacker.weapon.id;
+      if (wId === 'sword') dmg = 35;
+      else if (wId === 'mace') { defender.hp = Math.max(10, Math.floor(defender.hp / 2)); dmg = 0; }
+      else if (wId === 'boxing') { dmg = 36; knock = 22; }
+      else if (wId === 'axe' || wId === 'chainsaw') dmg = 42;
+      else if (wId === 'hammer') { dmg = 38; defender.vy = -15; defender.isGrounded = false; }
+      else if (wId === 'scythe') { dmg = 32; attacker.hp = Math.min(attacker.maxHp, attacker.hp + 25); }
+      else dmg = 38;
+      damageEnemy(attacker, defender, dmg, '#ff0044', knock);
+    } else {
+      if (attacker.isSlamming) dmg += 8;
+      damageEnemy(attacker, defender, dmg, '#ffd32a', knock);
+    }
+  }
+}
+
+function damageEnemy(attacker, defender, dmg, particleColor, knockback) {
+  shakeTime = 150;
+  defender.hp = Math.max(0, defender.hp - dmg);
+  defender.vx = Math.cos(attacker.weaponAngle) * knockback;
+  spawnParticles(defender.x, defender.y - 36, particleColor, 18);
+
+  if (defender.hp <= 0 && !gameOver) {
+    gameOver = true;
+    saveData.coins += 150;
+    saveProgress();
+    document.getElementById('winner-text').innerText = attacker.id === 2 && vsBot ? "BOT WINS!" : `PLAYER ${attacker.id} WINS!`;
+    document.getElementById('reward-text').innerText = `🏆 +150 Coins Earned! (Total: ${saveData.coins})`;
+    document.getElementById('restart-overlay').style.display = 'flex';
+  }
+}
+
+function pointToSegmentDist(px, py, x1, y1, x2, y2) {
+  const l2 = (x2 - x1)**2 + (y2 - y1)**2;
+  if (l2 === 0) return Math.hypot(px - x1, py - y1);
+  let t = Math.max(0, Math.min(1, ((px - x1) * (x2 - x1) + (py - y1) * (y2 - y1)) / l2));
+  return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
+}
+
+function drawGame() {
+  ctx.save();
+  if (shakeTime > 0) ctx.translate((Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9);
+  ctx.fillStyle = '#151521'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#2b2b3d'; ctx.fillRect(0, groundY, W, 16);
+  ctx.strokeStyle = '#00d2ff'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(0, groundY); ctx.lineTo(W, groundY); ctx.stroke();
+
+  const barW = W * 0.42;
+  ctx.fillStyle = '#333'; ctx.fillRect(20, groundY + 30, barW, 14);
+  ctx.fillStyle = p1.hp > p1.maxHp * 0.4 ? '#00e676' : '#ff1744';
+  ctx.fillRect(20, groundY + 30, barW * (p1.hp / p1.maxHp), 14);
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 11px sans-serif';
+  ctx.fillText(`P1: ${p1.hp}/${p1.maxHp}`, 20, groundY + 56);
+
+  ctx.save();
+  ctx.translate(W / 2, groundY - 148); ctx.rotate(Math.PI);
+  ctx.fillStyle = '#333'; ctx.fillRect(-W/2 + 20, 0, barW, 14);
+  ctx.fillStyle = p2.hp > p2.maxHp * 0.4 ? '#00e676' : '#ff1744';
+  ctx.fillRect(-W/2 + 20, 0, barW * (p2.hp / p2.maxHp), 14);
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 11px sans-serif';
+  ctx.fillText(`${vsBot ? 'BOT' : 'P2'}: ${p2.hp}/${p2.maxHp}`, -W/2 + 20, 26);
+  ctx.restore();
+
+  drawCharacterModel(ctx, p1);
+  drawCharacterModel(ctx, p2);
+
+  for (let b of projectiles) {
+    ctx.fillStyle = b.color;
+    ctx.beginPath(); ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2); ctx.fill();
+  }
+  for (let l of lightnings) {
+    ctx.strokeStyle = `rgba(0, 210, 255, ${l.life})`; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(l.x, 0); ctx.lineTo(l.x - 15, groundY * 0.4);
+    ctx.lineTo(l.x + 15, groundY * 0.7); ctx.lineTo(l.x, groundY); ctx.stroke();
+  }
+  for (let pt of particles) {
+    ctx.globalAlpha = pt.life; ctx.fillStyle = pt.color;
+    ctx.beginPath(); ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1; ctx.restore();
+}
+
+updateLobbyLabels();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

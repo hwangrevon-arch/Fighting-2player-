@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">Stickman 2P</string>
+    <string name="lobby_title">STICKMAN 2P</string>
+    <string name="play_2p">PLAY</string>
+    <string name="vs_bot">VS BOT</string>
+    <string name="player_1_label">PLAYER 1</string>
+    <string name="player_2_label">PLAYER 2</string>
+    <string name="lobby_tip">Spin joystick to swing • Push up to jump &amp; 1s air-hold slam • 2s ability cooldown</string>
+    <string name="rematch">REMATCH</string>
+    <string name="back_to_lobby">LOBBY / SHOP</string>
+    <string name="close">CLOSE</string>
+</resources>
